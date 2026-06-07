@@ -1,0 +1,12 @@
+{"username":"诺奖得主","password":"$2a$10$1nZKxGGrOY6C0M.YdzEfvOnNEp7mI6cCtsAKhNVsbHXNEbn9G10nK","email":"249394138@qq.com","role":"author","category":null,"created_at":{"$$date":1775207029109},"_id":"E9sgfMUZLqlacp3J","bio":"诺贝尔文学奖得主"}
+{"username":"18118704186","password":"$2a$10$BzFUCN6HycBtu2nAGxn9neCmYI.OclXVSTmyjxetW1WPNs98nGOk.","email":"test@qq.com","role":"publisher","category":"publisher_house","status":"frozen","created_at":{"$$date":1775268657945},"_id":"IwNAyxwUOuAiVRNS"}
+{"username":"四川出版社","password":"$2a$10$3ty9lp3EmR3E3eCa/RqmUuCk.yzT0SZd72bKrOoKqVRUSAZnRm3oy","email":"duotouwang@163.com","role":"publisher","category":"publisher_house","status":"approved","created_at":{"$$date":1775293573485},"_id":"YqwJO9XdsP8fhyNu"}
+{"username":"收获","password":"$2a$10$77Dt5QuH/sOuEiomJ3qaJeADT01C43yPsQ1zjZz2hETCAKBcK8NEK","email":"17745217088@163.com","role":"publisher","category":"magazine","created_at":{"$$date":1775206992172},"_id":"dRGhClyjNWipW54F"}
+{"username":"微软出版社","password":"$2a$10$fTpA/gcXFQmeenQ6nGUW9.UEYqIpEaiJHOTVq9CMPMryixnTnfjha","email":"uuii8874928@outlook.com","role":"publisher","category":"publisher_house","status":"approved","created_at":{"$$date":1775294161333},"_id":"emjjPeBpOtcZWxQy"}
+{"username":"人民出版社-短篇","password":"$2a$10$9BtJ6PHUrdOMWq1u54Cawe1eTCg0tG6w.k8b8czAFEDAMdMM/hrl.","email":"18118704186@163.com","role":"publisher","category":"publisher_house","created_at":{"$$date":1775207011141},"_id":"jTllJrIEPIyWjDO3","bio":"世界第一出版社，格式要求-pdf,字数两万字以内。"}
+{"username":"admin","password":"$2a$10$redxfFEVBp.vedyoLshgBOoFjXeJEIgMnwztT/czUDgzloQo5HIuS","email":"11111@qq.com","role":"author","category":null,"created_at":{"$$date":1775216719709},"_id":"lNDuNAlorSdsTjCm"}
+{"username":"冷湖奖","password":"$2a$10$cu/GFbj8p1.xzsF2nyur1eWuh1D7jPpc6a8c1GC.KqoQpWiZLOd4y","email":"3632023081@qq.com","role":"publisher","category":"contest","created_at":{"$$date":1775207118290},"_id":"pNxgW2U45L9O6KMR"}
+{"username":"微信读书","password":"$2a$10$RY.phDJLnO.Fzw5LbDX74ukaTybUcadqpfLb58rJ6OtW1KiLil4jO","email":"zjy249394138yuan@gmail.com","role":"publisher","category":"digital_platform","created_at":{"$$date":1775227558927},"_id":"z8FyZT5kQc3ilj9w"}
+{"$$indexCreated":{"fieldName":"username","unique":true,"sparse":false}}
+{"$$indexCreated":{"fieldName":"isAdmin","unique":false,"sparse":false}}
+{"$$indexCreated":{"fieldName":"email","unique":true,"sparse":false}}

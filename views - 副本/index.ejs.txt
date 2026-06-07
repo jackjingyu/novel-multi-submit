@@ -1,0 +1,27 @@
+<div class="card" style="text-align: center;">
+    <h2>欢迎来到多投网</h2>
+    <p style="margin: 20px 0;">这里是投稿方与接稿方之间的桥梁。投稿方可以一稿多投给多家接稿方，接稿方可以审稿并决定是否接受。</p>
+    <% if (!user) { %>
+        <div>
+            <a href="/register" class="btn btn-primary">立即注册</a>
+            <a href="/login" class="btn btn-primary" style="margin-left: 10px;">登录</a>
+        </div>
+    <% } else { %>
+        <div>
+            <% if (user.role === 'author') { %>
+                <a href="/author/dashboard" class="btn btn-primary">进入投稿方中心</a>
+            <% } else { %>
+                <a href="/publisher/dashboard" class="btn btn-primary">进入接稿方中心</a>
+            <% } %>
+        </div>
+    <% } %>
+</div>
+<div class="card">
+    <h3>平台特色</h3>
+    <ul style="margin-left: 20px; margin-top: 10px;">
+        <li>投稿方可以同时向多家接稿方投稿</li>
+        <li>接稿方独立审稿，互不干扰</li>
+        <li>一旦有接稿方接受稿件，其他接稿方将自动下架该作品</li>
+        <li>实时跟踪投稿状态：待定、已拒绝、已接受</li>
+    </ul>
+</div>

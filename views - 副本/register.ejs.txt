@@ -1,0 +1,119 @@
+<div class="card" style="max-width: 500px; margin: 0 auto;">
+    <h2>用户注册</h2>
+    <form action="/register" method="POST" id="registerForm">
+        <div class="form-group">
+            <label>角色：</label>
+            <select name="role" id="roleSelect" required>
+                <option value="" disabled selected>-- 请选择角色 --</option>
+                <option value="author">投稿方</option>
+                <option value="publisher">收稿方</option>
+            </select>
+        </div>
+        <div class="form-group" id="categoryGroup" style="display: none;">
+            <label>分类（收稿方必选）：</label>
+            <select name="category" id="categorySelect">
+                <option value="">-- 请选择分类 --</option>
+                <option value="publisher_house">出版社</option>
+                <option value="digital_platform">电子阅读平台</option>
+                <option value="other_publisher">其他出版方</option>
+                <option value="magazine">杂志</option>
+                <option value="contest">征文比赛</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>用户名：</label>
+            <input type="text" name="username" required>
+        </div>
+        <div class="form-group">
+            <label>邮箱：</label>
+            <input type="email" name="email" required placeholder="example@domain.com">
+        </div>
+        <div class="form-group">
+            <label>密码：</label>
+            <input type="password" name="password" id="password" required>
+            <div id="passwordStrength" style="font-size: 12px; margin-top: 5px;"></div>
+        </div>
+        <div class="form-group">
+            <label>确认密码：</label>
+            <input type="password" name="confirmPassword" id="confirmPassword" required>
+            <div id="confirmError" style="font-size: 12px; color: red; margin-top: 5px;"></div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="submitBtn">注册</button>
+    </form>
+    <p style="margin-top: 15px;">已有账号？ <a href="/login">立即登录</a></p>
+</div>
+
+<script>
+    const roleSelect = document.getElementById('roleSelect');
+    const categoryGroup = document.getElementById('categoryGroup');
+    const categorySelect = document.getElementById('categorySelect');
+    roleSelect.addEventListener('change', function() {
+        if (this.value === 'publisher') {
+            categoryGroup.style.display = 'block';
+            categorySelect.required = true;
+        } else {
+            categoryGroup.style.display = 'none';
+            categorySelect.required = false;
+            categorySelect.value = '';
+        }
+    });
+
+    // 密码强度校验
+    const passwordInput = document.getElementById('password');
+    const confirmInput = document.getElementById('confirmPassword');
+    const strengthDiv = document.getElementById('passwordStrength');
+    const confirmErrorDiv = document.getElementById('confirmError');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function checkPasswordStrength() {
+        const pwd = passwordInput.value;
+        let strength = 0;
+        let errors = [];
+
+        if (pwd.length >= 8) strength++;
+        else errors.push('长度至少8位');
+
+        if (/[A-Z]/.test(pwd)) strength++;
+        else errors.push('包含至少一个大写字母');
+
+        if (/[0-9]/.test(pwd)) strength++;
+        else errors.push('包含至少一个数字');
+
+        if (/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(pwd)) strength++;
+        else errors.push('包含至少一个标点符号');
+
+        if (strength === 4) {
+            strengthDiv.innerHTML = '<span style="color: green;">✔ 密码强度：强（符合要求）</span>';
+            return true;
+        } else {
+            strengthDiv.innerHTML = '<span style="color: red;">✘ 密码强度不足：' + errors.join('、') + '</span>';
+            return false;
+        }
+    }
+
+    function checkConfirmPassword() {
+        if (passwordInput.value !== confirmInput.value) {
+            confirmErrorDiv.innerText = '两次输入的密码不一致';
+            return false;
+        } else {
+            confirmErrorDiv.innerText = '';
+            return true;
+        }
+    }
+
+    passwordInput.addEventListener('input', function() {
+        checkPasswordStrength();
+        checkConfirmPassword();
+    });
+    confirmInput.addEventListener('input', checkConfirmPassword);
+
+    document.getElementById('registerForm').addEventListener('submit', function(e) {
+        if (!checkPasswordStrength()) {
+            e.preventDefault();
+            alert('密码不符合强度要求，请修改');
+        } else if (!checkConfirmPassword()) {
+            e.preventDefault();
+            alert('两次输入的密码不一致');
+        }
+    });
+</script>

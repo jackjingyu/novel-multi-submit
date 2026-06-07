@@ -1,0 +1,95 @@
+<h2>个人中心</h2>
+<% if (success) { %>
+    <div class="alert alert-success" style="background-color: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 20px;">
+        资料修改成功！
+    </div>
+<% } %>
+<div class="card">
+    <h3>修改资料</h3>
+    <form action="/profile" method="POST" id="profileForm">
+        <div class="form-group">
+            <label>用户名：</label>
+            <input type="text" name="username" value="<%= profileUser.username %>" required>
+        </div>
+        <div class="form-group">
+            <label>邮箱：</label>
+            <input type="email" name="email" value="<%= profileUser.email %>" required>
+        </div>
+        <div class="form-group">
+            <label>个人简介：</label>
+            <textarea name="bio" rows="4" style="width: 100%;" maxlength="500" placeholder="介绍一下你自己吧（如职业、擅长领域等）"><%= profileUser.bio || '' %></textarea>
+        </div>
+        <div class="form-group">
+            <label>当前密码：</label>
+            <input type="password" name="oldPassword" required>
+        </div>
+        <div class="form-group">
+            <label>新密码（留空则不修改）：</label>
+            <input type="password" name="newPassword" id="newPassword">
+            <div id="passwordStrength" style="font-size: 12px; margin-top: 5px;"></div>
+        </div>
+        <div class="form-group">
+            <label>确认新密码：</label>
+            <input type="password" name="confirmNewPassword" id="confirmNewPassword">
+            <div id="confirmError" style="font-size: 12px; color: red; margin-top: 5px;"></div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="submitBtn">保存修改</button>
+    </form>
+</div>
+
+<script>
+    const newPwd = document.getElementById('newPassword');
+    const confirmNew = document.getElementById('confirmNewPassword');
+    const strengthDiv = document.getElementById('passwordStrength');
+    const confirmErrorDiv = document.getElementById('confirmError');
+
+    function checkPasswordStrength() {
+        const pwd = newPwd.value;
+        if (pwd === '') {
+            strengthDiv.innerHTML = '';
+            return true; // 允许留空
+        }
+        let errors = [];
+        if (pwd.length < 8) errors.push('长度至少8位');
+        if (!/[A-Z]/.test(pwd)) errors.push('包含至少一个大写字母');
+        if (!/[0-9]/.test(pwd)) errors.push('包含至少一个数字');
+        if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(pwd)) errors.push('包含至少一个标点符号');
+
+        if (errors.length === 0) {
+            strengthDiv.innerHTML = '<span style="color: green;">✔ 密码强度：强（符合要求）</span>';
+            return true;
+        } else {
+            strengthDiv.innerHTML = '<span style="color: red;">✘ 密码强度不足：' + errors.join('、') + '</span>';
+            return false;
+        }
+    }
+
+    function checkConfirm() {
+        if (newPwd.value !== confirmNew.value) {
+            confirmErrorDiv.innerText = '两次输入的密码不一致';
+            return false;
+        } else {
+            confirmErrorDiv.innerText = '';
+            return true;
+        }
+    }
+
+    newPwd.addEventListener('input', function() {
+        checkPasswordStrength();
+        checkConfirm();
+    });
+    confirmNew.addEventListener('input', checkConfirm);
+
+    document.getElementById('profileForm').addEventListener('submit', function(e) {
+        const newPwdVal = newPwd.value;
+        if (newPwdVal !== '') {
+            if (!checkPasswordStrength()) {
+                e.preventDefault();
+                alert('新密码不符合强度要求');
+            } else if (!checkConfirm()) {
+                e.preventDefault();
+                alert('两次输入的新密码不一致');
+            }
+        }
+    });
+</script>

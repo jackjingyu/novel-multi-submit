@@ -1,0 +1,8 @@
+{"email":"249394138@qq.com","code":"676886","expires_at":{"$$date":1775311767248},"used":true,"created_at":{"$$date":1775311467248},"_id":"3J02APgbHtcGSbLs"}
+{"email":"249394138@qq.com","code":"775914","expires_at":{"$$date":1775312165139},"used":true,"created_at":{"$$date":1775311865139},"_id":"5alaSlECT18KQ7kh"}
+{"email":"249394138@qq.com","code":"184936","expires_at":{"$$date":1775311736608},"used":true,"created_at":{"$$date":1775311436608},"_id":"9fMdkrGCLOnotumG"}
+{"email":"3632023081@qq.com","code":"641073","expires_at":{"$$date":1775475547859},"used":true,"created_at":{"$$date":1775475247859},"_id":"WRdFuvHYrTQUKL8D"}
+{"email":"249394138@qq.com","code":"758138","expires_at":{"$$date":1775311950686},"used":true,"created_at":{"$$date":1775311650686},"_id":"cOms3mkfmMzbkhI9"}
+{"email":"249394138@qq.com","code":"742442","expires_at":{"$$date":1775312090856},"used":true,"created_at":{"$$date":1775311790856},"_id":"wlTNTPelWV5IRyDc"}
+{"$$indexCreated":{"fieldName":"email","unique":false,"sparse":false}}
+{"$$indexCreated":{"fieldName":"expires_at","unique":false,"sparse":false}}

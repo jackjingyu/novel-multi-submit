@@ -1,0 +1,176 @@
+<h2>用户统计</h2>
+
+<div class="card">
+    <h3>筛选条件</h3>
+    <form method="GET" action="/admin/statistics" id="filterForm">
+        <div class="form-group">
+            <label>用户类别：</label>
+            <select name="userType">
+                <option value="all" <%= filters.userType === 'all' ? 'selected' : '' %>>全部</option>
+                <option value="author" <%= filters.userType === 'author' ? 'selected' : '' %>>投稿方</option>
+                <option value="publisher" <%= filters.userType === 'publisher' ? 'selected' : '' %>>收稿方</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>时间范围：</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="date" name="startDate" value="<%= filters.startDate %>">
+                <span>至</span>
+                <input type="date" name="endDate" value="<%= filters.endDate %>">
+            </div>
+        </div>
+        <div class="form-group" id="statusFilterGroup" style="<%= filters.userType === 'publisher' ? '' : 'display:none;' %>">
+            <label>接稿状态：</label>
+            <select name="submissionStatus">
+                <option value="all" <%= filters.submissionStatus === 'all' ? 'selected' : '' %>>总计</option>
+                <option value="accepted" <%= filters.submissionStatus === 'accepted' ? 'selected' : '' %>>已接受</option>
+                <option value="rejected" <%= filters.submissionStatus === 'rejected' ? 'selected' : '' %>>已拒绝</option>
+                <option value="pending" <%= filters.submissionStatus === 'pending' ? 'selected' : '' %>>待定</option>
+                <option value="withdrawn" <%= filters.submissionStatus === 'withdrawn' ? 'selected' : '' %>>已撤稿</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">筛选</button>
+        <a href="/admin/statistics" class="btn btn-warning">重置</a>
+        <button type="button" id="exportBtn" class="btn btn-success">📎 导出 Excel</button>
+    </form>
+</div>
+
+<% if (filters.userType === 'all' || filters.userType === 'author') { %>
+<div class="card">
+    <h3>投稿方投稿量排行</h3>
+    <% if (authorStats.length === 0) { %>
+        <p>暂无投稿方数据</p>
+    <% } else { %>
+        <% if (filters.userType === 'all' && authorStats.length >= 100) { %>
+            <p style="color: #e67e22;">⚠️ 由于用户数量较多，仅显示前100名投稿方</p>
+        <% } %>
+        <table border="1" style="width:100%; border-collapse: collapse;">
+            <thead>
+                <tr><th>用户名</th><th>邮箱</th><th>投稿次数</th></tr>
+            </thead>
+            <tbody>
+                <% authorStats.forEach(author => { %>
+                    <tr><td><%= author.username %></td><td><%= author.email %></td><td><%= author.count %></td></tr>
+                <% }) %>
+            </tbody>
+        </table>
+    <% } %>
+</div>
+<% } %>
+
+<% if (filters.userType === 'all' || filters.userType === 'publisher') { %>
+<div class="card">
+    <h3>收稿方接稿量排行</h3>
+    <p>当前显示：<strong><%= 
+        filters.submissionStatus === 'accepted' ? '已接受' :
+        filters.submissionStatus === 'rejected' ? '已拒绝' :
+        filters.submissionStatus === 'pending' ? '待定' :
+        filters.submissionStatus === 'withdrawn' ? '已撤稿' : '总计'
+    %></strong> 数量</p>
+    <% if (publisherStats.length === 0) { %>
+        <p>暂无收稿方数据</p>
+    <% } else { %>
+        <% if (filters.userType === 'all' && publisherStats.length >= 100) { %>
+            <p style="color: #e67e22;">⚠️ 由于用户数量较多，仅显示前100名收稿方</p>
+        <% } %>
+        <table border="1" style="width:100%; border-collapse: collapse;">
+            <thead>
+                <tr><th>用户名</th><th>邮箱</th><th>总计</th><th>已接受</th><th>已拒绝</th><th>待定</th><th>已撤稿</th></tr>
+            </thead>
+            <tbody>
+                <% publisherStats.forEach(pub => { %>
+                    <tr>
+                        <td><%= pub.username %></td><td><%= pub.email %></td>
+                        <td><%= pub.total %></td><td><%= pub.accepted %></td>
+                        <td><%= pub.rejected %></td><td><%= pub.pending %></td><td><%= pub.withdrawn %></td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    <% } %>
+</div>
+<% } %>
+
+<% if (pagination) { %>
+<div id="pagination-container" style="margin-top: 20px; text-align: center;"></div>
+<script>
+    const currentPage = <%= pagination.currentPage %>;
+    const totalPages = <%= pagination.totalPages %>;
+    const urlParams = new URLSearchParams(window.location.search);
+    function renderPagination() {
+        const container = document.getElementById('pagination-container');
+        if (totalPages <= 1) {
+            container.innerHTML = '';
+            return;
+        }
+        let html = `<div style="display: flex; justify-content: center; gap: 8px;">`;
+        html += `<button class="page-btn" data-page="1" ${currentPage === 1 ? 'disabled' : ''}>首页</button>`;
+        html += `<button class="page-btn" data-page="${currentPage-1}" ${currentPage === 1 ? 'disabled' : ''}>上一页</button>`;
+        let start = Math.max(1, currentPage-2);
+        let end = Math.min(totalPages, start+4);
+        if (end - start < 4) start = Math.max(1, end-4);
+        for (let i=start; i<=end; i++) {
+            html += `<button class="page-btn ${i===currentPage?'active-page':''}" data-page="${i}">${i}</button>`;
+        }
+        html += `<button class="page-btn" data-page="${currentPage+1}" ${currentPage===totalPages?'disabled':''}>下一页</button>`;
+        html += `<button class="page-btn" data-page="${totalPages}" ${currentPage===totalPages?'disabled':''}>末页</button>`;
+        html += `</div>`;
+        container.innerHTML = html;
+        document.querySelectorAll('.page-btn').forEach(btn => {
+            if (!btn.disabled) {
+                btn.addEventListener('click', () => {
+                    const newPage = btn.getAttribute('data-page');
+                    if (newPage && newPage != currentPage) {
+                        urlParams.set('page', newPage);
+                        window.location.search = urlParams.toString();
+                    }
+                });
+            }
+        });
+    }
+    renderPagination();
+</script>
+<style>
+    .page-btn {
+        background-color: #f2f2f2;
+        border: 1px solid #ddd;
+        padding: 6px 12px;
+        cursor: pointer;
+        border-radius: 4px;
+    }
+    .page-btn.active-page {
+        background-color: #3498db;
+        color: white;
+    }
+    .page-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
+<% } %>
+
+<script>
+    const userTypeSelect = document.querySelector('select[name="userType"]');
+    const statusGroup = document.getElementById('statusFilterGroup');
+    userTypeSelect.addEventListener('change', function() {
+        if (this.value === 'publisher') {
+            statusGroup.style.display = 'block';
+        } else {
+            statusGroup.style.display = 'none';
+        }
+    });
+
+    // 导出按钮逻辑
+    const exportBtn = document.getElementById('exportBtn');
+    if (exportBtn) {
+        exportBtn.addEventListener('click', function() {
+            const form = document.getElementById('filterForm');
+            const formData = new FormData(form);
+            const params = new URLSearchParams();
+            for (let [key, value] of formData.entries()) {
+                if (value) params.append(key, value);
+            }
+            window.location.href = '/admin/statistics/export?' + params.toString();
+        });
+    }
+</script>

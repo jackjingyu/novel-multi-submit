@@ -1,0 +1,157 @@
+<h2>接稿方收件箱 - <%= user.username %></h2>
+
+<div class="card">
+    <h3>收到的投稿作品</h3>
+    <div id="inbox-table-container">
+        <p>加载中...</p>
+    </div>
+</div>
+
+<script>
+    function loadInboxData() {
+        fetch('/api/inbox-data')
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('inbox-table-container').innerHTML = `<p>加载失败：${data.error}</p>`;
+                    return;
+                }
+                const submissions = data.submissions;
+                if (submissions.length === 0) {
+                    document.getElementById('inbox-table-container').innerHTML = '<p>暂无投稿</p>';
+                    return;
+                }
+                let html = `
+                    <table style="table-layout: fixed; width: 100%; text-align: center;">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%; text-align: center;">小说标题</th>
+                                <th style="width: 12%; text-align: center;">投稿方</th>
+                                <th style="width: 15%; text-align: center;">投稿时间</th>
+                                <th style="width: 30%; text-align: center;">作品简介</th>
+                                <th style="width: 10%; text-align: center;">状态</th>
+                                <th style="width: 18%; text-align: center;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                submissions.forEach(sub => {
+                    html += `
+                        <tr id="submission-${sub.id}">
+                            <td style="word-wrap: break-word; text-align: left;">${escapeHtml(sub.novel_title)}</td>
+                            <td style="text-align: left;">
+                                <span class="clickable-author" data-email="${escapeHtml(sub.author_email)}" style="cursor: pointer; color: #3498db;">${escapeHtml(sub.author_name)}</span>
+                            </td>
+                            <td style="text-align: left;">${new Date(sub.submission_time).toLocaleString('zh-CN')}</td>
+                            <td style="word-wrap: break-word; text-align: left;">
+                                <details>
+                                    <summary>查看简介</summary>
+                                    <p style="white-space: pre-wrap; word-break: break-word; margin-top: 5px;">${escapeHtml(sub.novel_description || '无简介')}</p>
+                                </details>
+                            </td>
+                            <td style="text-align: left;">
+                                ${getStatusHtml(sub)}
+                            </td>
+                            <td style="text-align: left;">
+                                ${getActionHtml(sub)}
+                            </td>
+                        </tr>
+                    `;
+                });
+                html += `</tbody></table>`;
+                document.getElementById('inbox-table-container').innerHTML = html;
+                bindEvents();
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('inbox-table-container').innerHTML = '<p>加载失败，请稍后重试。</p>';
+            });
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    function getStatusHtml(sub) {
+        if (sub.displayStatus === '已接受') return '<span class="status-accepted">已接受</span>';
+        if (sub.displayStatus === '已被其他接稿方接收') return '<span class="status-other">已被其他接稿方接收</span>';
+        if (sub.displayStatus === '已拒绝') return '<span class="status-rejected">已拒绝</span>';
+        if (sub.displayStatus === '已撤稿') return '<span class="status-other">已撤稿</span>';
+        return '<span class="status-pending">待定</span>';
+    }
+
+    function getActionHtml(sub) {
+        let actions = '';
+        if (sub.displayStatus === '已撤稿') {
+            actions = '<span>--</span>';
+        } else if (sub.canDownload) {
+            actions = `<a href="/download/${sub.id}" class="btn btn-primary download-btn" data-id="${sub.id}" style="margin-right: 5px;">下载</a>`;
+        } else {
+            actions = `<button class="btn" disabled style="background:#ccc; margin-right:5px;">下载</button>`;
+        }
+        if (sub.displayStatus !== '已撤稿' && sub.canInteract && sub.status === 'pending' && !sub.is_accepted_by_other) {
+            actions += `
+                <form action="/publisher/accept/${sub.id}" method="POST" style="display: inline-block;">
+                    <button type="submit" class="btn btn-success" style="margin-right: 5px;">接受</button>
+                </form>
+                <form action="/publisher/reject/${sub.id}" method="POST" style="display: inline-block;">
+                    <button type="submit" class="btn btn-danger" onclick="return confirm('确定拒绝该稿件吗？')">拒绝</button>
+                </form>
+            `;
+        } else if (sub.status === 'accepted') {
+            actions += '<span class="status-accepted">已接受</span>';
+        } else if (sub.status === 'rejected') {
+            actions += '<span class="status-rejected">已拒绝</span>';
+        } else if (sub.is_accepted_by_other) {
+            actions += '<span class="status-other">已被其他接稿方接收</span>';
+        } else {
+            actions += '<span>--</span>';
+        }
+        return actions;
+    }
+
+    function bindEvents() {
+        document.querySelectorAll('.download-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                if (this.innerText !== '已下载') {
+                    this.innerText = '已下载';
+                }
+            });
+        });
+        document.querySelectorAll('.clickable-author').forEach(el => {
+            el.addEventListener('click', function() {
+                const email = this.getAttribute('data-email');
+                if (email) alert(`投稿方邮箱：${email}`);
+                else alert('暂无邮箱信息');
+            });
+        });
+    }
+
+    loadInboxData();
+    const interval = setInterval(loadInboxData, 5000);
+    window.addEventListener('beforeunload', () => clearInterval(interval));
+</script>
+
+<style>
+    .status-pending { color: #f39c12; font-weight: bold; }
+    .status-accepted { color: #27ae60; font-weight: bold; }
+    .status-rejected { color: #e74c3c; font-weight: bold; }
+    .status-other { color: #7f8c8d; font-weight: bold; }
+    .btn { display: inline-block; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; text-decoration: none; }
+    .btn-primary { background-color: #3498db; color: white; }
+    .btn-success { background-color: #27ae60; color: white; }
+    .btn-danger { background-color: #e74c3c; color: white; }
+    .btn-primary:hover { background-color: #2980b9; }
+    .btn-success:hover { background-color: #229954; }
+    .btn-danger:hover { background-color: #c0392b; }
+    details summary { cursor: pointer; color: #3498db; }
+    details p { background-color: #f9f9f9; padding: 8px; border-radius: 4px; }
+    .clickable-author:hover { text-decoration: underline; }
+    table th, table td { vertical-align: top; }
+</style>

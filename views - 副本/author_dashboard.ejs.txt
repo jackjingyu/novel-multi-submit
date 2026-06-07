@@ -1,0 +1,418 @@
+<div style="text-align: center; margin-bottom: 30px;">
+    <h1 style="color: #2c3e50;">多投网</h1>
+    <p style="color: #7f8c8d; font-style: italic;">一稿多投，先到先得</p>
+</div>
+
+<h2>投稿方中心 - 欢迎 <%= user.username %></h2>
+
+<div class="card">
+    <h3>投递新作品</h3>
+    <form id="submitForm" action="/author/submit" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+            <label>小说标题：</label>
+            <input type="text" name="title" required>
+        </div>
+
+        <!-- 新增：作品体裁 -->
+        <div class="form-group">
+            <label>作品体裁：</label>
+            <select name="genre" required>
+                <option value="">请选择</option>
+                <option value="诗歌">诗歌</option>
+                <option value="短篇">短篇</option>
+                <option value="中篇">中篇</option>
+                <option value="长篇">长篇</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>作品简介：</label>
+            <textarea name="description" rows="8" required maxlength="500" placeholder="请简要介绍您的个人信息及作品信息，如：是短篇，中篇还是长篇，什么类型，字数以及内容概要等" style="width: 100%;"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>选择收稿方（可多选，支持搜索）：</label>
+            <input type="text" id="publisherSearch" placeholder="输入收稿方名称进行搜索（含出版社，杂志，电子阅读平台，征文活动等）" style="width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px;">
+            <div id="publisherList" style="min-height: 50px; border: 1px solid #eee; padding: 10px; border-radius: 4px; background-color: #fafafa;">
+                <div id="publisherPlaceholder" style="color: #999; text-align: center;"></div>
+            </div>
+            <small style="color: #e67e22; display: block; margin-top: 5px;">⚠️ 注意：同一作品累计最多可投5家收稿方（含本次及历史投稿）。</small>
+        </div>
+
+        <div class="form-group" id="selectedContainer" style="display: none;">
+            <label>已选收稿方（<span id="selectedCount">0</span>家）：</label>
+            <div id="selectedList" style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 5px;"></div>
+        </div>
+
+        <div class="form-group">
+            <label>上传作品文件（支持PDF、TXT等，最大10MB）：</label>
+            <input type="file" name="novel_file" accept=".txt,.pdf,.doc,.docx" required>
+        </div>
+        <button type="submit" class="btn btn-primary">提交投稿</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>我的投稿记录</h3>
+    <div style="margin-bottom: 15px; text-align: right;">
+        <button id="refreshBtn" class="btn btn-primary">🔄 刷新投稿记录</button>
+    </div>
+    <div id="submissions-container">
+        <p>加载中...</p>
+    </div>
+</div>
+
+<style>
+    .submission-group { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 15px; padding: 12px; background-color: #f9f9f9; }
+    .submission-group:hover { background-color: #f0f0f0; }
+    .submission-group table { width: 100%; border-collapse: collapse; }
+    .submission-group th, .submission-group td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
+    .submission-group th { background-color: #eef; }
+    .publisher-checkbox-wrapper { 
+        display: inline-block; 
+        margin-right: 15px; 
+        margin-bottom: 8px;
+        white-space: nowrap;
+    }
+    .publisher-checkbox-wrapper label {
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .remove-selected:hover { opacity: 0.7; }
+    .clickable { cursor: pointer; color: #3498db; }
+    .clickable:hover { text-decoration: underline; }
+</style>
+
+<script>
+    // ========== 收稿方搜索与选择（无单次数量限制，累计限制由后端负责） ==========
+    const allPublishers = <%- JSON.stringify(publishers) %>;
+    let selected = new Map();  // key: _id, value: { username, email, bio }
+
+    const searchInput = document.getElementById('publisherSearch');
+    const publisherContainer = document.getElementById('publisherList');
+    const placeholderDiv = document.getElementById('publisherPlaceholder');
+    const selectedContainer = document.getElementById('selectedContainer');
+    const selectedListDiv = document.getElementById('selectedList');
+    const selectedCountSpan = document.getElementById('selectedCount');
+    const submitForm = document.getElementById('submitForm');
+
+    function updateSelectedUI() {
+        selectedListDiv.innerHTML = '';
+        if (selected.size === 0) {
+            selectedContainer.style.display = 'none';
+            return;
+        }
+        selectedContainer.style.display = 'block';
+        selectedCountSpan.innerText = selected.size;
+        for (let [id, pub] of selected.entries()) {
+            const chip = document.createElement('div');
+            chip.style.display = 'inline-flex';
+            chip.style.alignItems = 'center';
+            chip.style.backgroundColor = '#e0e0e0';
+            chip.style.borderRadius = '20px';
+            chip.style.padding = '5px 10px';
+            chip.style.fontSize = '14px';
+            const nameSpan = document.createElement('span');
+            nameSpan.innerText = pub.username;
+            nameSpan.className = 'clickable';
+            nameSpan.style.marginRight = '8px';
+            nameSpan.addEventListener('click', (e) => {
+                e.stopPropagation();
+                let msg = `收稿方邮箱：${pub.email}`;
+                if (pub.bio) msg += `\n个人简介：${pub.bio}`;
+                alert(msg);
+            });
+            const removeSpan = document.createElement('span');
+            removeSpan.innerText = '×';
+            removeSpan.className = 'remove-selected';
+            removeSpan.setAttribute('data-id', id);
+            removeSpan.style.marginLeft = '8px';
+            removeSpan.style.cursor = 'pointer';
+            removeSpan.style.color = '#e74c3c';
+            removeSpan.style.fontWeight = 'bold';
+            removeSpan.addEventListener('click', (e) => {
+                const id = removeSpan.getAttribute('data-id');
+                removePublisher(id);
+            });
+            chip.appendChild(nameSpan);
+            chip.appendChild(removeSpan);
+            selectedListDiv.appendChild(chip);
+        }
+    }
+
+    function removePublisher(id) {
+        if (!selected.has(id)) return;
+        selected.delete(id);
+        const checkboxes = document.querySelectorAll(`#publisherList input[type="checkbox"][value="${id}"]`);
+        checkboxes.forEach(cb => cb.checked = false);
+        updateSelectedUI();
+        renderPublishers(searchInput.value);
+    }
+
+    function addPublisher(id, username, email, bio) {
+        if (selected.has(id)) return;
+        selected.set(id, { username, email, bio: bio || '' });
+        updateSelectedUI();
+        const checkboxes = document.querySelectorAll(`#publisherList input[type="checkbox"][value="${id}"]`);
+        checkboxes.forEach(cb => cb.checked = true);
+    }
+
+    function renderPublishers(filterText) {
+        const selectedIds = new Set(selected.keys());
+        const checkboxes = publisherContainer.querySelectorAll('.publisher-checkbox-wrapper');
+        checkboxes.forEach(cb => cb.remove());
+
+        const lowerFilter = filterText.trim().toLowerCase();
+        if (lowerFilter === '') {
+            placeholderDiv.style.display = 'block';
+            return;
+        }
+        placeholderDiv.style.display = 'none';
+        const matched = allPublishers.filter(pub => pub.username.toLowerCase().includes(lowerFilter));
+        if (matched.length === 0) {
+            const noResult = document.createElement('div');
+            noResult.className = 'publisher-checkbox-wrapper';
+            noResult.style.textAlign = 'center';
+            noResult.style.color = '#999';
+            noResult.innerText = '未找到匹配的收稿方';
+            publisherContainer.appendChild(noResult);
+            return;
+        }
+        matched.forEach(pub => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'publisher-checkbox-wrapper';
+            wrapper.style.display = 'inline-block';
+            wrapper.style.marginRight = '15px';
+            wrapper.style.marginBottom = '8px';
+
+            const label = document.createElement('label');
+            label.style.display = 'flex';
+            label.style.alignItems = 'center';
+            label.style.cursor = 'pointer';
+            label.style.whiteSpace = 'nowrap';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = pub._id;
+            checkbox.checked = selectedIds.has(pub._id);
+            checkbox.style.marginRight = '5px';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.innerText = pub.username;
+            nameSpan.className = 'clickable';
+            nameSpan.style.marginLeft = '5px';
+            nameSpan.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                let msg = `收稿方邮箱：${pub.email}`;
+                if (pub.bio) msg += `\n个人简介：${pub.bio}`;
+                alert(msg);
+            });
+
+            checkbox.addEventListener('change', function(e) {
+                if (this.checked) {
+                    addPublisher(pub._id, pub.username, pub.email, pub.bio);
+                } else {
+                    removePublisher(pub._id);
+                }
+            });
+
+            label.appendChild(checkbox);
+            label.appendChild(nameSpan);
+            wrapper.appendChild(label);
+            publisherContainer.appendChild(wrapper);
+        });
+    }
+
+    searchInput.addEventListener('input', function(e) {
+        renderPublishers(e.target.value);
+    });
+
+    renderPublishers('');
+
+    submitForm.addEventListener('submit', function(e) {
+        const allCheckboxes = document.querySelectorAll('#publisherList input[type="checkbox"]');
+        allCheckboxes.forEach(cb => cb.removeAttribute('name'));
+        const existingHidden = document.querySelectorAll('.dynamic-publisher-hidden');
+        existingHidden.forEach(h => h.remove());
+        for (let id of selected.keys()) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'publishers';
+            input.value = id;
+            input.className = 'dynamic-publisher-hidden';
+            submitForm.appendChild(input);
+        }
+    });
+
+    // ========== 手动刷新投稿记录 ==========
+    let isLoading = false;
+    let groupOpenState = {};
+
+    function loadSubmissions() {
+        if (isLoading) return;
+        isLoading = true;
+        const groupHeaders = document.querySelectorAll('.group-header');
+        groupHeaders.forEach(header => {
+            const titleElem = header.querySelector('span:first-child');
+            if (titleElem) {
+                const title = titleElem.innerText;
+                const detailDiv = header.nextElementSibling;
+                if (detailDiv && detailDiv.classList.contains('group-detail')) {
+                    groupOpenState[title] = detailDiv.style.display !== 'none';
+                }
+            }
+        });
+
+        fetch('/author/api/submissions')
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('submissions-container').innerHTML = `<p>加载失败：${data.error}</p>`;
+                    return;
+                }
+                renderSubmissions(data.submissions);
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('submissions-container').innerHTML = '<p>加载失败，请稍后重试。</p>';
+            })
+            .finally(() => {
+                isLoading = false;
+            });
+    }
+
+    function renderSubmissions(submissionsRaw) {
+        const groupsMap = {};
+        submissionsRaw.forEach(sub => {
+            const title = sub.novel_title;
+            if (!groupsMap[title]) groupsMap[title] = [];
+            groupsMap[title].push(sub);
+        });
+        let groups = Object.entries(groupsMap).map(([title, subs]) => {
+            const latestTime = subs.reduce((max, sub) => {
+                const t = new Date(sub.submission_time);
+                return t > max ? t : max;
+            }, new Date(0));
+            subs.sort((a,b) => new Date(b.submission_time) - new Date(a.submission_time));
+            return { title, subs, latestTime };
+        });
+        groups.sort((a, b) => b.latestTime - a.latestTime);
+
+        if (groups.length === 0) {
+            document.getElementById('submissions-container').innerHTML = '<p>暂无投稿记录</p>';
+            return;
+        }
+
+        let html = '';
+        for (const group of groups) {
+            const { title, subs } = group;
+            const groupStatus = getGroupStatus(subs);
+            let summaryHtml = `状态：${groupStatus}`;
+            if (subs.length === 1) {
+                summaryHtml += ` | 投递至：${subs[0].publisher_name}`;
+            } else {
+                summaryHtml += ` | <a href="#" class="multi-publisher-link" data-title="${title.replace(/"/g, '&quot;')}" style="color: #3498db;">累计收稿方 (${subs.length}家)</a>`;
+            }
+            const isOpen = groupOpenState[title] === true;
+            html += `
+                <div class="submission-group">
+                    <div class="group-header" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: bold; font-size: 18px; margin-bottom: 10px;">
+                        <span>${escapeHtml(title)}</span>
+                        <span>${summaryHtml}</span>
+                    </div>
+                    <div class="group-detail" style="display: ${isOpen ? 'block' : 'none'}; margin-top: 10px; border-top: 1px solid #ccc; padding-top: 10px;">
+                        <table style="width:100%; border-collapse:collapse;">
+                            <thead><tr><th>收稿方</th><th>投稿时间</th><th>状态</th><th>操作</th></tr></thead>
+                            <tbody>
+            `;
+            subs.forEach(sub => {
+                let statusText = '';
+                if (sub.status === 'pending') statusText = '待定';
+                else if (sub.status === 'accepted') statusText = '已接受';
+                else if (sub.status === 'rejected') statusText = '已拒绝';
+                else if (sub.status === 'withdrawn') statusText = '已撤稿';
+                html += `
+                    <tr>
+                        <td>${escapeHtml(sub.publisher_name)}</td>
+                        <td>${new Date(sub.submission_time).toLocaleString('zh-CN')}</td>
+                        <td>${statusText}</td>
+                        <td>${sub.status === 'pending' ? `<button class="btn-withdraw" data-id="${sub.id}" style="background-color:#f39c12; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">撤稿</button>` : ''}</td>
+                    </tr>
+                `;
+            });
+            html += `</tbody></table></div></div>`;
+        }
+        document.getElementById('submissions-container').innerHTML = html;
+
+        document.querySelectorAll('.group-header').forEach(header => {
+            const titleSpan = header.querySelector('span:first-child');
+            const title = titleSpan ? titleSpan.innerText : '';
+            const detailDiv = header.nextElementSibling;
+            if (!detailDiv) return;
+            header.addEventListener('click', (e) => {
+                if (e.target.classList && e.target.classList.contains('multi-publisher-link')) return;
+                if (detailDiv) {
+                    const isNowOpen = detailDiv.style.display !== 'none';
+                    detailDiv.style.display = isNowOpen ? 'none' : 'block';
+                    groupOpenState[title] = !isNowOpen;
+                }
+            });
+        });
+        document.querySelectorAll('.multi-publisher-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const header = link.closest('.group-header');
+                if (header) {
+                    const detailDiv = header.nextElementSibling;
+                    if (detailDiv) {
+                        const isNowOpen = detailDiv.style.display !== 'none';
+                        detailDiv.style.display = isNowOpen ? 'none' : 'block';
+                        const titleSpan = header.querySelector('span:first-child');
+                        const title = titleSpan ? titleSpan.innerText : '';
+                        groupOpenState[title] = !isNowOpen;
+                    }
+                }
+            });
+        });
+        document.querySelectorAll('.btn-withdraw').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const submissionId = btn.getAttribute('data-id');
+                if (confirm('确定要撤稿吗？撤稿后收稿方将无法查看和操作该稿件。')) {
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = `/author/withdraw/${submissionId}`;
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            });
+        });
+    }
+
+    function getGroupStatus(subs) {
+        let hasAccepted = subs.some(s => s.status === 'accepted');
+        if (hasAccepted) return '接收';
+        let allRejected = subs.every(s => s.status === 'rejected');
+        if (allRejected) return '拒绝';
+        return '待定';
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    loadSubmissions();
+    const refreshBtn = document.getElementById('refreshBtn');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', function() {
+            loadSubmissions();
+        });
+    }
+</script>

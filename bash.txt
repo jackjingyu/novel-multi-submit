@@ -1,0 +1,41 @@
+project/
+├── app.js                 # 主入口：加载配置、中间件、挂载路由、启动服务器
+├── config/                # 配置文件
+│   └── constants.js       # 端口、session密钥、邮件账号等常量
+├── middleware/            # 自定义中间件
+│   ├── auth.js            # requireLogin, requireRole, requireAdmin
+│   ├── locals.js          # 设置 res.locals.user 和 currentPath
+│   └── upload.js          # multer 配置（小说文件、充值凭证）
+├── routes/                # 路由模块（只负责定义路由和调用控制器）
+│   ├── index.js           # 首页、dashboard
+│   ├── auth.js            # 注册、登录、退出、验证码登录
+│   ├── author.js          # 投稿方面板、投稿、撤稿、投稿记录API
+│   ├── publisher.js       # 收稿方仪表盘、收件箱API、接受/拒绝、下载
+│   ├── admin.js           # 用户管理、统计、征文活动管理、充值订单管理
+│   └── activity.js        # 征文活动前台（列表、详情）
+├── controllers/           # 控制器（处理具体业务逻辑）
+│   ├── authController.js
+│   ├── authorController.js
+│   ├── publisherController.js
+│   ├── adminController.js
+│   └── activityController.js
+├── views/           # 控制器（处理具体业务逻辑）
+│   ├── admin_statistics.ejs
+│   ├── admin_users.ejs
+│   ├── author_dashboard.ejs
+│   ├── inbox.ejs
+│   ├── index.ejs
+│   ├── layout.ejs
+│   ├── login.ejs
+│   ├── profile.ejs
+│   ├── publisher_dashboard.ejs
+│   └── register.ejs
+├── services/              # 服务层（可复用的业务逻辑）
+│   ├── emailService.js    # 发送邮件
+│   ├── passwordService.js # 密码强度验证、随机密码生成
+│   ├── fileService.js     # 文件名修正、定时清理任务
+├── utils/                 # 纯工具函数
+│   └── dbHelpers.js       # getFilteredUsers 等数据库公共查询
+└── database.js           
+└── package.json
+└── package-lock.json 

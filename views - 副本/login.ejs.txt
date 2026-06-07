@@ -1,0 +1,125 @@
+<div class="card" style="max-width: 500px; margin: 0 auto;">
+    <h2>用户登录</h2>
+
+    <!-- 密码登录表单 -->
+    <div id="passwordLoginForm">
+        <form action="/login" method="POST">
+            <div class="form-group">
+                <label>用户名：</label>
+                <input type="text" name="login" required placeholder="请输入注册时使用的用户名">
+            </div>
+            <div class="form-group">
+                <label>密码：</label>
+                <input type="password" name="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary">登录</button>
+        </form>
+        <p style="margin-top: 10px;">
+            <a href="#" id="forgotPasswordLink" style="color: #3498db;">忘记密码？</a>
+        </p>
+    </div>
+
+    <!-- 验证码登录表单（初始隐藏） -->
+    <div id="codeLoginForm" style="display: none;">
+        <div class="form-group">
+            <label>注册邮箱：</label>
+            <input type="email" id="loginEmail" placeholder="请输入注册邮箱" required>
+        </div>
+        <div class="form-group">
+            <label>验证码：</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="loginCode" placeholder="6位数字验证码" style="flex:1;">
+                <button type="button" id="sendCodeBtn" class="btn btn-primary">发送验证码</button>
+            </div>
+        </div>
+        <button type="button" id="loginWithCodeBtn" class="btn btn-success">验证码登录</button>
+        <p style="margin-top: 10px;">
+            <a href="#" id="backToPasswordLink" style="color: #3498db;">返回密码登录</a>
+        </p>
+    </div>
+
+    <p style="margin-top: 15px;">没有账号？ <a href="/register">立即注册</a></p>
+</div>
+
+<script>
+    const passwordDiv = document.getElementById('passwordLoginForm');
+    const codeDiv = document.getElementById('codeLoginForm');
+    const forgotLink = document.getElementById('forgotPasswordLink');
+    const backLink = document.getElementById('backToPasswordLink');
+
+    forgotLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        passwordDiv.style.display = 'none';
+        codeDiv.style.display = 'block';
+    });
+
+    backLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        codeDiv.style.display = 'none';
+        passwordDiv.style.display = 'block';
+    });
+
+    // 验证码发送逻辑
+    const sendBtn = document.getElementById('sendCodeBtn');
+    const loginWithCodeBtn = document.getElementById('loginWithCodeBtn');
+    const emailInput = document.getElementById('loginEmail');
+    const codeInput = document.getElementById('loginCode');
+
+    sendBtn.addEventListener('click', async () => {
+        const email = emailInput.value.trim();
+        if (!email) {
+            alert('请输入注册邮箱');
+            return;
+        }
+        sendBtn.disabled = true;
+        sendBtn.textContent = '发送中...';
+        try {
+            const response = await fetch('/send-login-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+            const data = await response.json();
+            if (response.ok) {
+                alert('验证码已发送，请查看邮箱');
+            } else {
+                alert(data.error || '发送失败');
+            }
+        } catch (err) {
+            alert('网络错误，请重试');
+        } finally {
+            sendBtn.disabled = false;
+            sendBtn.textContent = '发送验证码';
+        }
+    });
+
+    loginWithCodeBtn.addEventListener('click', async () => {
+        const email = emailInput.value.trim();
+        const code = codeInput.value.trim();
+        if (!email || !code) {
+            alert('请填写邮箱和验证码');
+            return;
+        }
+        loginWithCodeBtn.disabled = true;
+        loginWithCodeBtn.textContent = '登录中...';
+        try {
+            const response = await fetch('/login-with-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, code })
+            });
+            const data = await response.json();
+            if (response.ok) {
+                window.location.href = data.redirect;
+            } else {
+                alert(data.error || '登录失败');
+                loginWithCodeBtn.disabled = false;
+                loginWithCodeBtn.textContent = '验证码登录';
+            }
+        } catch (err) {
+            alert('网络错误，请重试');
+            loginWithCodeBtn.disabled = false;
+            loginWithCodeBtn.textContent = '验证码登录';
+        }
+    });
+</script>

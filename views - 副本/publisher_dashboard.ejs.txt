@@ -1,0 +1,564 @@
+<h2>收稿方收件箱 - <%= user.username %></h2>
+
+<div class="card">
+    <div style="font-size: 14px; margin-bottom: 15px;">
+        ⚠️ 注意：本站的小说附件仅保留一年。超过一年的稿件将无法下载，请及时保存重要文件。
+    </div>
+    <div id="inbox-container">
+        <p>加载中...</p>
+    </div>
+    <div id="pagination-container" style="margin-top: 20px; text-align: center;"></div>
+</div>
+
+<style>
+    .filter-icon {
+        cursor: pointer;
+        margin-left: 5px;
+        font-size: 12px;
+        user-select: none;
+        display: inline-block;
+        width: 20px;
+        text-align: center;
+    }
+    .filter-dropdown {
+        position: absolute;
+        background: white;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        z-index: 1000;
+        min-width: 200px;
+    }
+    .filter-dropdown input, .filter-dropdown select {
+        width: 100%;
+        margin-bottom: 8px;
+        padding: 4px;
+    }
+    .filter-dropdown button {
+        margin-right: 5px;
+    }
+    th {
+        position: relative;
+        white-space: nowrap;
+    }
+    .th-content {
+        display: inline-flex;
+        align-items: center;
+    }
+    .status-pending { color: #f39c12; font-weight: bold; }
+    .status-accepted { color: #27ae60; font-weight: bold; }
+    .status-rejected { color: #e74c3c; font-weight: bold; }
+    .status-other { color: #7f8c8d; font-weight: bold; }
+    .btn { display: inline-block; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; text-decoration: none; }
+    .btn-primary { background-color: #3498db; color: white; }
+    .btn-success { background-color: #27ae60; color: white; }
+    .btn-danger { background-color: #e74c3c; color: white; }
+    .btn-primary:hover { background-color: #2980b9; }
+    .btn-success:hover { background-color: #229954; }
+    .btn-danger:hover { background-color: #c0392b; }
+    .clickable-author:hover { text-decoration: underline; }
+    table th, table td { vertical-align: top; }
+    th { background-color: #f2f2f2; }
+    .page-btn {
+        background-color: #f2f2f2;
+        border: 1px solid #ddd;
+        padding: 6px 12px;
+        margin: 0 2px;
+        cursor: pointer;
+        border-radius: 4px;
+    }
+    .page-btn.active-page {
+        background-color: #3498db;
+        color: white;
+        border-color: #3498db;
+    }
+    .page-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    /* 模态框样式 */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 10000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+    }
+    .modal-content {
+        background-color: #fefefe;
+        margin: 10% auto;
+        padding: 20px;
+        border: 1px solid #888;
+        width: 80%;
+        max-width: 600px;
+        border-radius: 8px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        position: relative;
+    }
+    .close-modal {
+        color: #aaa;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    .close-modal:hover {
+        color: black;
+    }
+    .modal-body {
+        margin-top: 20px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 400px;
+        overflow-y: auto;
+    }
+    .view-bio-link {
+        color: #3498db;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+    .view-bio-link:hover {
+        color: #2980b9;
+    }
+</style>
+
+<!-- 模态框结构 -->
+<div id="bioModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <h3>作品简介</h3>
+        <div class="modal-body" id="bioModalBody">
+            加载中...
+        </div>
+    </div>
+</div>
+
+<script>
+    let autoRefreshInterval = null;
+    let detailsOpenState = {};
+    let currentSort = { field: 'submission_time', order: 'desc' };
+    let filters = { title: '', author: '', status: '', startDate: '', endDate: '', downloadStatus: '' };
+    let currentPage = 1;
+    const pageSize = 10;
+
+    // 模态框元素
+    const modal = document.getElementById('bioModal');
+    const modalBody = document.getElementById('bioModalBody');
+    const closeModal = document.querySelector('.close-modal');
+
+    function showBioModal(content) {
+        modalBody.innerText = content || '暂无简介';
+        modal.style.display = 'block';
+    }
+
+    closeModal.onclick = function() {
+        modal.style.display = 'none';
+    }
+    window.onclick = function(event) {
+        if (event.target == modal) {
+            modal.style.display = 'none';
+        }
+    }
+
+    function getFilterParams() {
+        return {
+            title: filters.title,
+            author: filters.author,
+            status: filters.status,
+            startDate: filters.startDate,
+            endDate: filters.endDate,
+            downloadStatus: filters.downloadStatus,
+            sortBy: currentSort.field,
+            sortOrder: currentSort.order,
+            page: currentPage,
+            pageSize: pageSize
+        };
+    }
+
+    function refreshWithResetPage() {
+        currentPage = 1;
+        loadInboxData();
+    }
+
+    function loadInboxData() {
+        const params = getFilterParams();
+        const queryString = new URLSearchParams(params).toString();
+        fetch(`/publisher/api/inbox?${queryString}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('inbox-container').innerHTML = `<p>加载失败：${data.error}</p>`;
+                    document.getElementById('pagination-container').innerHTML = '';
+                    return;
+                }
+                let submissions = data.submissions;
+                const pagination = data.pagination;
+                if (filters.downloadStatus) {
+                    submissions = submissions.filter(sub => {
+                        if (filters.downloadStatus === 'downloaded') return sub.downloaded === true;
+                        if (filters.downloadStatus === 'not_downloaded') return sub.downloaded !== true;
+                        return true;
+                    });
+                }
+                if (!submissions || submissions.length === 0) {
+                    document.getElementById('inbox-container').innerHTML = '<p>暂无投稿</p>';
+                    document.getElementById('pagination-container').innerHTML = '';
+                    return;
+                }
+                let html = `
+                    <table style="table-layout: fixed; width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">
+                                    <div class="th-content">
+                                        小说标题
+                                        <span class="filter-icon" data-field="novel_title">🔍</span>
+                                    </div>
+                                </th>
+                                <th style="width: 10%;">
+                                    <div class="th-content">
+                                        体裁
+                                    </div>
+                                </th>
+                                <th style="width: 12%;">
+                                    <div class="th-content">
+                                        投稿方
+                                        <span class="filter-icon" data-field="author_name">🔍</span>
+                                    </div>
+                                </th>
+                                <th style="width: 15%;">
+                                    <div class="th-content">
+                                        投稿时间
+                                        <span class="filter-icon" data-field="submission_time">🔍</span>
+                                    </div>
+                                </th>
+                                <th style="width: 15%;">作品简介</th>
+                                <th style="width: 12%;">
+                                    <div class="th-content">
+                                        状态
+                                        <span class="filter-icon" data-field="status">🔍</span>
+                                    </div>
+                                </th>
+                                <th style="width: 22%;">
+                                    <div class="th-content">
+                                        操作
+                                        <span class="filter-icon" data-field="download_status">🔍</span>
+                                    </div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                submissions.forEach(sub => {
+                    html += `
+                        <tr id="submission-${sub.id}">
+                            <td style="word-wrap: break-word;">${escapeHtml(sub.novel_title)}</td>
+                            <td>${escapeHtml(sub.novel_genre || '未分类')}</td>
+                            <td><span class="clickable-author" data-email="${escapeHtml(sub.author_email)}" data-bio="${escapeHtml(sub.author_bio || '')}" style="cursor: pointer; color: #3498db;">${escapeHtml(sub.author_name)}</span></td>
+                            <td>${new Date(sub.submission_time).toLocaleString('zh-CN')}</td>
+                            <td><span class="view-bio-link" data-bio="${escapeHtml(sub.novel_description || '无简介')}">查看简介</span></td>
+                            <td>${getStatusHtml(sub)}</td>
+                            <td style="white-space: nowrap;">${getActionHtml(sub)}</td>
+                        </td>
+                    `;
+                });
+                html += `</tbody>
+                    </table>`;
+                document.getElementById('inbox-container').innerHTML = html;
+                bindEvents();
+                attachFilterIcons();
+                renderPagination(pagination);
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('inbox-container').innerHTML = '<p>加载失败，请稍后重试。</p>';
+                document.getElementById('pagination-container').innerHTML = '';
+            });
+    }
+
+    function renderPagination(pagination) {
+        const { currentPage: cur, totalPages, total } = pagination;
+        const container = document.getElementById('pagination-container');
+        if (totalPages <= 1) {
+            container.innerHTML = '';
+            return;
+        }
+        let html = `<div style="display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap;">`;
+        html += `<button class="page-btn" data-page="1" ${cur === 1 ? 'disabled' : ''}>首页</button>`;
+        html += `<button class="page-btn" data-page="${cur - 1}" ${cur === 1 ? 'disabled' : ''}>上一页</button>`;
+        let startPage = Math.max(1, cur - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+        for (let i = startPage; i <= endPage; i++) {
+            html += `<button class="page-btn ${i === cur ? 'active-page' : ''}" data-page="${i}">${i}</button>`;
+        }
+        html += `<button class="page-btn" data-page="${cur + 1}" ${cur === totalPages ? 'disabled' : ''}>下一页</button>`;
+        html += `<button class="page-btn" data-page="${totalPages}" ${cur === totalPages ? 'disabled' : ''}>末页</button>`;
+        html += `<span style="margin-left: 10px;">共 ${total} 条，第 ${cur} / ${totalPages} 页</span>`;
+        html += `</div>`;
+        container.innerHTML = html;
+        document.querySelectorAll('.page-btn').forEach(btn => {
+            if (!btn.disabled) {
+                btn.addEventListener('click', () => {
+                    const newPage = parseInt(btn.getAttribute('data-page'));
+                    if (!isNaN(newPage) && newPage !== currentPage) {
+                        currentPage = newPage;
+                        loadInboxData();
+                    }
+                });
+            }
+        });
+    }
+
+    function attachFilterIcons() {
+        document.querySelectorAll('.filter-icon').forEach(icon => {
+            icon.removeEventListener('click', icon._listener);
+            const field = icon.getAttribute('data-field');
+            const listener = (e) => {
+                e.stopPropagation();
+                showFilterDropdown(icon, field);
+            };
+            icon.addEventListener('click', listener);
+            icon._listener = listener;
+        });
+    }
+
+    let currentDropdown = null;
+    function showFilterDropdown(icon, field) {
+        if (currentDropdown) currentDropdown.remove();
+        const rect = icon.getBoundingClientRect();
+        const dropdown = document.createElement('div');
+        dropdown.className = 'filter-dropdown';
+        dropdown.style.top = (rect.bottom + window.scrollY) + 'px';
+        dropdown.style.left = (rect.left + window.scrollX) + 'px';
+        let content = '';
+        if (field === 'novel_title') {
+            content = `
+                <label>标题包含：</label>
+                <input type="text" id="filterTitleVal" value="${escapeHtml(filters.title)}">
+                <div style="margin-top:8px;">
+                    <button id="sortAsc">排序：升序 (A→Z)</button>
+                    <button id="sortDesc">排序：降序 (Z→A)</button>
+                </div>
+                <div style="margin-top:8px;">
+                    <button id="applyFilter">确定</button>
+                    <button id="clearFilter">清除筛选</button>
+                </div>
+            `;
+        } else if (field === 'author_name') {
+            content = `
+                <label>投稿方包含：</label>
+                <input type="text" id="filterAuthorVal" value="${escapeHtml(filters.author)}">
+                <div style="margin-top:8px;">
+                    <button id="sortAsc">排序：升序 (A→Z)</button>
+                    <button id="sortDesc">排序：降序 (Z→A)</button>
+                </div>
+                <div style="margin-top:8px;">
+                    <button id="applyFilter">确定</button>
+                    <button id="clearFilter">清除筛选</button>
+                </div>
+            `;
+        } else if (field === 'submission_time') {
+            content = `
+                <label>起始日期：</label>
+                <input type="date" id="filterStartDateVal" value="${filters.startDate}">
+                <label>结束日期：</label>
+                <input type="date" id="filterEndDateVal" value="${filters.endDate}">
+                <div style="margin-top:8px;">
+                    <button id="sortAsc">排序：升序 (旧→新)</button>
+                    <button id="sortDesc">排序：降序 (新→旧)</button>
+                </div>
+                <div style="margin-top:8px;">
+                    <button id="applyFilter">确定</button>
+                    <button id="clearFilter">清除筛选</button>
+                </div>
+            `;
+        } else if (field === 'status') {
+            content = `
+                <label>状态：</label>
+                <select id="filterStatusVal">
+                    <option value="">全部</option>
+                    <option value="pending" ${filters.status === 'pending' ? 'selected' : ''}>待定</option>
+                    <option value="accepted" ${filters.status === 'accepted' ? 'selected' : ''}>已接受</option>
+                    <option value="rejected" ${filters.status === 'rejected' ? 'selected' : ''}>已拒绝</option>
+                    <option value="withdrawn" ${filters.status === 'withdrawn' ? 'selected' : ''}>已撤稿</option>
+                    <option value="other_accepted" ${filters.status === 'other_accepted' ? 'selected' : ''}>已被其他收稿方接收</option>
+                </select>
+                <div style="margin-top:8px;">
+                    <button id="sortAsc">排序：升序</button>
+                    <button id="sortDesc">排序：降序</button>
+                </div>
+                <div style="margin-top:8px;">
+                    <button id="applyFilter">确定</button>
+                    <button id="clearFilter">清除筛选</button>
+                </div>
+            `;
+        } else if (field === 'download_status') {
+            content = `
+                <label>下载状态：</label>
+                <select id="filterDownloadStatusVal">
+                    <option value="">全部</option>
+                    <option value="downloaded" ${filters.downloadStatus === 'downloaded' ? 'selected' : ''}>已下载</option>
+                    <option value="not_downloaded" ${filters.downloadStatus === 'not_downloaded' ? 'selected' : ''}>未下载</option>
+                </select>
+                <div style="margin-top:8px;">
+                    <button id="applyFilter">确定</button>
+                    <button id="clearFilter">清除筛选</button>
+                </div>
+            `;
+        }
+        dropdown.innerHTML = content;
+        document.body.appendChild(dropdown);
+        currentDropdown = dropdown;
+
+        const applyBtn = dropdown.querySelector('#applyFilter');
+        const clearBtn = dropdown.querySelector('#clearFilter');
+        const sortAscBtn = dropdown.querySelector('#sortAsc');
+        const sortDescBtn = dropdown.querySelector('#sortDesc');
+
+        if (applyBtn) {
+            applyBtn.onclick = () => {
+                if (field === 'novel_title') filters.title = dropdown.querySelector('#filterTitleVal').value;
+                else if (field === 'author_name') filters.author = dropdown.querySelector('#filterAuthorVal').value;
+                else if (field === 'submission_time') {
+                    filters.startDate = dropdown.querySelector('#filterStartDateVal').value;
+                    filters.endDate = dropdown.querySelector('#filterEndDateVal').value;
+                } else if (field === 'status') filters.status = dropdown.querySelector('#filterStatusVal').value;
+                else if (field === 'download_status') filters.downloadStatus = dropdown.querySelector('#filterDownloadStatusVal').value;
+                refreshWithResetPage();
+                dropdown.remove();
+                currentDropdown = null;
+            };
+        }
+        if (clearBtn) {
+            clearBtn.onclick = () => {
+                if (field === 'novel_title') filters.title = '';
+                else if (field === 'author_name') filters.author = '';
+                else if (field === 'submission_time') { filters.startDate = ''; filters.endDate = ''; }
+                else if (field === 'status') filters.status = '';
+                else if (field === 'download_status') filters.downloadStatus = '';
+                refreshWithResetPage();
+                dropdown.remove();
+                currentDropdown = null;
+            };
+        }
+        if (sortAscBtn) {
+            sortAscBtn.onclick = () => {
+                currentSort.field = field;
+                currentSort.order = 'asc';
+                refreshWithResetPage();
+                dropdown.remove();
+                currentDropdown = null;
+            };
+        }
+        if (sortDescBtn) {
+            sortDescBtn.onclick = () => {
+                currentSort.field = field;
+                currentSort.order = 'desc';
+                refreshWithResetPage();
+                dropdown.remove();
+                currentDropdown = null;
+            };
+        }
+
+        const closeHandler = (e) => {
+            if (!dropdown.contains(e.target) && e.target !== icon) {
+                dropdown.remove();
+                currentDropdown = null;
+                document.removeEventListener('click', closeHandler);
+            }
+        };
+        setTimeout(() => document.addEventListener('click', closeHandler), 0);
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    function getStatusHtml(sub) {
+        if (sub.displayStatus === '已接受') return '<span class="status-accepted">已接受</span>';
+        if (sub.displayStatus === '已被其他收稿方接收') return '<span class="status-other">已被其他收稿方接收</span>';
+        if (sub.displayStatus === '已拒绝') return '<span class="status-rejected">已拒绝</span>';
+        if (sub.displayStatus === '已撤稿') return '<span class="status-other">已撤稿</span>';
+        return '<span class="status-pending">待定</span>';
+    }
+
+    function getActionHtml(sub) {
+        let actions = '';
+        if (sub.displayStatus === '已撤稿') {
+            actions = '<span>--</span>';
+        } 
+        else if (sub.downloaded) {
+            actions = `<a href="/publisher/download/${sub.id}" class="btn btn-success" style="margin-right: 8px;">✅ 已下载</a>`;
+        }
+        else if (sub.canDownload) {
+            actions = `<a href="/publisher/download/${sub.id}" class="btn btn-primary download-btn" data-id="${sub.id}" style="margin-right: 8px;">下载</a>`;
+        } 
+        else {
+            actions = `<button class="btn" disabled style="background:#ccc; margin-right:8px;">下载</button>`;
+        }
+
+        if (sub.displayStatus !== '已撤稿' && sub.canInteract && sub.status === 'pending' && !sub.is_accepted_by_other) {
+            actions += `
+                <form action="/publisher/accept/${sub.id}" method="POST" style="display: inline-block; margin-right: 8px;">
+                    <button type="submit" class="btn btn-success">接受</button>
+                </form>
+                <form action="/publisher/reject/${sub.id}" method="POST" style="display: inline-block;">
+                    <button type="submit" class="btn btn-danger" onclick="return confirm('确定拒绝该稿件吗？')">拒绝</button>
+                </form>
+            `;
+        } else if (sub.status === 'accepted') {
+            actions += '<span class="status-accepted">已接受</span>';
+        } else if (sub.status === 'rejected') {
+            actions += '<span class="status-rejected">已拒绝</span>';
+        } else if (sub.is_accepted_by_other) {
+            actions += '<span>--</span>';
+        } else {
+            actions += '<span>--</span>';
+        }
+        return actions;
+    }
+
+    function bindEvents() {
+        document.querySelectorAll('.download-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                this.innerText = '已下载';
+            });
+        });
+        document.querySelectorAll('.clickable-author').forEach(el => {
+            el.addEventListener('click', function() {
+                const email = this.getAttribute('data-email');
+                const bio = this.getAttribute('data-bio') || '';
+                let msg = email ? `投稿方邮箱：${email}` : '暂无邮箱信息';
+                if (bio) msg += `\n个人简介：${bio}`;
+                alert(msg);
+            });
+        });
+        document.querySelectorAll('.view-bio-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                const bio = this.getAttribute('data-bio') || '暂无简介';
+                showBioModal(bio);
+            });
+        });
+    }
+
+    // 初始化
+    loadInboxData();
+    autoRefreshInterval = setInterval(() => {
+        loadInboxData();
+    }, 10000);
+    window.addEventListener('beforeunload', function() {
+        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+    });
+</script>

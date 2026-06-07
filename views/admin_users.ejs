@@ -1,0 +1,203 @@
+<h2>用户管理</h2>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <div></div>
+    <div>
+        <a href="/admin/users/export" class="btn btn-success">📎 导出 Excel（全部用户）</a>
+    </div>
+</div>
+
+<% if (message === 'success') { %>
+    <div class="alert alert-success" style="background-color: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 20px;">
+        密码已重置，新密码已发送至用户邮箱。
+    </div>
+<% } %>
+
+<table border="1" style="width:100%; border-collapse: collapse;">
+    <thead>
+        <tr>
+            <th class="sortable" data-sort="username">用户名 <span class="sort-icon"></span></th>
+            <th class="sortable" data-sort="email">邮箱 <span class="sort-icon"></span></th>
+            <th class="sortable" data-sort="role">角色 <span class="sort-icon"></span></th>
+            <th>分类</th>
+            <th class="sortable" data-sort="status">状态 <span class="sort-icon"></span></th>
+            <th class="sortable" data-sort="isAdmin">管理员 <span class="sort-icon"></span></th>
+            <th class="sortable" data-sort="created_at">注册时间 <span class="sort-icon"></span></th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        <% users.forEach(user => { %>
+            <tr>
+                <td><%= user.username %></td>
+                <td><%= user.email %></td>
+                <td><%= user.role === 'author' ? '投稿方' : '收稿方' %></td>
+                <td><%= user.category || '无' %></td>
+                <td>
+                    <% if (user.status === 'approved') { %>
+                        <span style="color: green;">已通过</span>
+                    <% } else if (user.status === 'pending') { %>
+                        <span style="color: orange;">待审核</span>
+                    <% } else if (user.status === 'rejected') { %>
+                        <span style="color: red;">已拒绝</span>
+                    <% } else if (user.status === 'frozen') { %>
+                        <span style="color: blue;">已冻结</span>
+                    <% } else { %>
+                        <span style="color: gray;">未知</span>
+                    <% } %>
+                </td>
+                <td><%= user.isAdmin ? '是' : '否' %></td>
+                <td><%= new Date(user.created_at).toLocaleString() %></td>
+                <td>
+                    <% if (user.username !== 'admin') { %>
+                        <% if (user.status !== 'approved') { %>
+                            <form action="/admin/approve-user/<%= user._id %>" method="POST" style="display: inline-block;">
+                                <button type="submit" class="btn btn-success" onclick="return confirm('通过后用户将可以登录，确定吗？')">通过</button>
+                            </form>
+                        <% } %>
+                        <% if (user.status !== 'rejected' && user.status !== 'approved') { %>
+                            <form action="/admin/reject-user/<%= user._id %>" method="POST" style="display: inline-block;">
+                                <button type="submit" class="btn btn-danger" onclick="return confirm('拒绝后用户将无法登录，确定吗？')">拒绝</button>
+                            </form>
+                        <% } %>
+                        <% if (user.status === 'approved') { %>
+                            <form action="/admin/freeze-user/<%= user._id %>" method="POST" style="display: inline-block;">
+                                <button type="submit" class="btn btn-warning" onclick="return confirm('冻结后用户将无法登录，确定吗？')">冻结</button>
+                            </form>
+                        <% } else if (user.status === 'frozen') { %>
+                            <form action="/admin/unfreeze-user/<%= user._id %>" method="POST" style="display: inline-block;">
+                                <button type="submit" class="btn btn-success" onclick="return confirm('解冻后用户可以登录，确定吗？')">解冻</button>
+                            </form>
+                        <% } %>
+                        <form action="/admin/reset-password/<%= user._id %>" method="POST" style="display: inline-block;">
+                            <button type="submit" class="btn btn-primary" onclick="return confirm('重置密码后新密码将发送至用户邮箱，确定吗？')">重置密码</button>
+                        </form>
+                    <% } else { %>
+                        <span>——</span>
+                    <% } %>
+                </td>
+            </tr>
+        <% }) %>
+        <% if (users.length === 0) { %>
+            <tr><td colspan="8" style="text-align: center;">暂无用户数据</td></tr>
+        <% } %>
+    </tbody>
+</table>
+
+<div id="pagination-container" style="margin-top: 20px; text-align: center;"></div>
+
+<a href="/" class="btn btn-primary">返回首页</a>
+
+<script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentSort = urlParams.get('sortBy') || '';
+    const currentOrder = urlParams.get('sortOrder') || '';
+    const currentPage = <%= pagination.currentPage %>;
+    const totalPages = <%= pagination.totalPages %>;
+
+    const sortableThs = document.querySelectorAll('th.sortable');
+    sortableThs.forEach(th => {
+        const sortField = th.getAttribute('data-sort');
+        if (sortField === currentSort) {
+            const iconSpan = th.querySelector('.sort-icon');
+            if (iconSpan) {
+                iconSpan.innerHTML = currentOrder === 'asc' ? ' ▲' : ' ▼';
+            }
+        }
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+            let newOrder = 'asc';
+            if (sortField === currentSort && currentOrder === 'asc') {
+                newOrder = 'desc';
+            }
+            const newParams = new URLSearchParams(window.location.search);
+            newParams.set('sortBy', sortField);
+            newParams.set('sortOrder', newOrder);
+            newParams.set('page', 1);
+            window.location.search = newParams.toString();
+        });
+    });
+
+    function renderPagination() {
+        const container = document.getElementById('pagination-container');
+        if (totalPages <= 1) {
+            container.innerHTML = '';
+            return;
+        }
+        let html = `<div style="display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap;">`;
+        html += `<button class="page-btn" data-page="1" ${currentPage === 1 ? 'disabled' : ''}>首页</button>`;
+        html += `<button class="page-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>上一页</button>`;
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+        for (let i = startPage; i <= endPage; i++) {
+            html += `<button class="page-btn ${i === currentPage ? 'active-page' : ''}" data-page="${i}">${i}</button>`;
+        }
+        html += `<button class="page-btn" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}>下一页</button>`;
+        html += `<button class="page-btn" data-page="${totalPages}" ${currentPage === totalPages ? 'disabled' : ''}>末页</button>`;
+        html += `<span style="margin-left: 10px;">共 <%= pagination.total %> 条，第 ${currentPage} / ${totalPages} 页</span>`;
+        html += `</div>`;
+        container.innerHTML = html;
+        document.querySelectorAll('.page-btn').forEach(btn => {
+            if (!btn.disabled) {
+                btn.addEventListener('click', () => {
+                    const newPage = parseInt(btn.getAttribute('data-page'));
+                    if (!isNaN(newPage) && newPage !== currentPage) {
+                        const newParams = new URLSearchParams(window.location.search);
+                        newParams.set('page', newPage);
+                        window.location.search = newParams.toString();
+                    }
+                });
+            }
+        });
+    }
+
+    renderPagination();
+</script>
+
+<style>
+    th.sortable {
+        cursor: pointer;
+        user-select: none;
+        background-color: #f2f2f2;
+    }
+    th.sortable:hover {
+        background-color: #e0e0e0;
+    }
+    .sort-icon {
+        display: inline-block;
+        margin-left: 5px;
+        font-size: 12px;
+    }
+    .btn {
+        display: inline-block;
+        padding: 6px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        text-decoration: none;
+    }
+    .btn-success { background-color: #27ae60; color: white; }
+    .btn-primary { background-color: #3498db; color: white; }
+    .btn-warning { background-color: #f39c12; color: white; }
+    .btn-danger { background-color: #e74c3c; color: white; }
+    .btn:hover { opacity: 0.8; }
+    .page-btn {
+        background-color: #f2f2f2;
+        border: 1px solid #ddd;
+        padding: 6px 12px;
+        margin: 0 2px;
+        cursor: pointer;
+        border-radius: 4px;
+    }
+    .page-btn.active-page {
+        background-color: #3498db;
+        color: white;
+        border-color: #3498db;
+    }
+    .page-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
